@@ -16,7 +16,7 @@
     --bone:#d8c7ae;
   }
   *{box-sizing:border-box;}
-  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--ink);}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--ink);}
   body{
     font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
     color:var(--bone);
@@ -447,6 +447,8 @@
   let gaveUp = false;
   let hudTick = 0;
   let now = 0;
+  let lowPower = false;   // 手机/小屏：降采样 + 按需重画
+  let dirty = true;       // 画面有变化、需要重画一帧
 
   const el = {
     hud: document.querySelector('.hud'),
@@ -575,6 +577,7 @@
     gaveUp = false;
     el.seed.textContent = 'SEED ' + seed;
     refreshHUD(true);
+    dirty = true;
   }
 
   // 打通死胡同：把一个只有一条出口的格子再开一扇门，形成小环
@@ -780,6 +783,7 @@
   function tryMove(d) {
     if (won || !player || paused) return;
     noteAction();
+    dirty = true;
     if (anim) { queued = d; return; }
 
     const c = player.cell;
@@ -836,8 +840,23 @@
   // ============================================================
   //  画布尺寸
   // ============================================================
+  // 手机端按“低功耗”处理：小屏或触屏
+  function isMobileScreen() {
+    return window.matchMedia('(pointer: coarse)').matches ||
+           Math.min(window.innerWidth, window.innerHeight) < 600;
+  }
+
+  // 手机上不追 2x 像素：封顶 1.5x，并限制总像素预算
+  function pickDPR() {
+    const d = window.devicePixelRatio || 1;
+    if (!lowPower) return Math.min(d, 2);
+    const area = Math.max(1, window.innerWidth * window.innerHeight);
+    return Math.max(1, Math.min(d, 1.5, Math.sqrt(1100000 / area)));
+  }
+
   function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    lowPower = isMobileScreen();
+    DPR = pickDPR();
     W = window.innerWidth;
     H = window.innerHeight;
     canvas.width = Math.floor(W * DPR);
@@ -849,6 +868,7 @@
     if (!grain) buildGrain();
     initDust();
     overviewDrawn = false;
+    dirty = true;
     if (player) { cam.x = player.rx; cam.y = player.ry; }
   }
 
@@ -873,7 +893,8 @@
 
   function initDust() {
     dust = [];
-    for (let i = 0; i < 64; i++) {
+    const n = lowPower ? 30 : 64;
+    for (let i = 0; i < n; i++) {
       dust.push({
         x: (Math.random() - 0.5) * S * 15,
         y: (Math.random() - 0.5) * S * 15,
@@ -954,9 +975,10 @@
 
     if (!player) return;
 
-    // 相机平滑
-    cam.x += (player.rx - cam.x) * 0.14;
-    cam.y += (player.ry - cam.y) * 0.14;
+    // 相机平滑（手机端直接跟随，少一帧延迟也更省）
+    const follow = lowPower ? 1 : 0.14;
+    cam.x += (player.rx - cam.x) * follow;
+    cam.y += (player.ry - cam.y) * follow;
     const ox = W / 2 - cam.x;
     const oy = H / 2 - cam.y;
 
@@ -1534,6 +1556,7 @@
     const dragDist = Math.hypot(dx, dy);
     pointerStart = null;
     hoverDir = -1;          // 触屏没有 pointerleave，抬手后清掉方向提示
+    dirty = true;
     if (!player) return;
 
     // 拖动：直接用拖动方向
@@ -1555,14 +1578,22 @@
     const p = playerScreenPos();
     const vx = e.clientX - p.x;
     const vy = e.clientY - p.y;
-    hoverDir = Math.hypot(vx, vy) < S * 0.34 ? -1 : dirFromVector(vx, vy);
+    const next = Math.hypot(vx, vy) < S * 0.34 ? -1 : dirFromVector(vx, vy);
+    if (next !== hoverDir) dirty = true;
+    hoverDir = next;
   });
 
-  canvas.addEventListener('pointerleave', function () { hoverDir = -1; });
+  canvas.addEventListener('pointerleave', function () { hoverDir = -1; dirty = true; });
 
   canvas.addEventListener('pointercancel', function () { pointerStart = null; });
 
-  window.addEventListener('resize', resize);
+  // 手机上地址栏显隐会反复触发 resize，合并一下，别每次都重分画布
+  let resizeTimer = 0;
+  window.addEventListener('resize', function () {
+    if (!lowPower) { clearTimeout(resizeTimer); resize(); return; }
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, 120);
+  });
 
   el.again.addEventListener('click', function () {
     el.win.classList.remove('on');
@@ -1609,6 +1640,7 @@
       paused = false;
       if (startedAt) startedAt += (now - pauseStart);
       el.pauseBox.classList.remove('on');
+      dirty = true;
     }
   }
 
@@ -1643,6 +1675,7 @@
     updateVision();
     refreshHUD(true);
     showHint();
+    dirty = true;
   }
 
   el.btnPause.addEventListener('click', togglePause);
@@ -1683,6 +1716,7 @@
   // ============================================================
   let last = 0;
   let overviewDrawn = false;
+  let lastRender = 0;
 
   function loop(t) {
     now = t;
@@ -1693,12 +1727,27 @@
     if (won) {
       const k = Math.min(1, (t - winStart) / 2000);
       if (k < 1 || !overviewDrawn) {
+        // 手机上结算淡入 ~20fps，别在 1801 格的全图上硬追 60 帧
+        if (lowPower && t - lastRender < 50) { requestAnimationFrame(loop); return; }
         const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
         drawOverview(e);
+        lastRender = t;
         if (k >= 1) overviewDrawn = true;
       }
       requestAnimationFrame(loop);
       return;
+    }
+
+    // 顶部计时：手机上照常走，但放慢到 ~4Hz，省掉大半的 DOM 写入
+    if (t - last > (lowPower ? 250 : 120)) { last = t; tickHUD(); }
+
+    // 撞墙闪烁到点：清掉 bump 并标脏，补画一帧干净画面
+    if (bump && t - bump.t >= 260) { bump = null; dirty = true; }
+
+    // 低功耗：最多 30fps；没有动画、没撞墙、没脏标记时一帧都不画
+    if (lowPower) {
+      if (t - lastRender < 30) { requestAnimationFrame(loop); return; }
+      if (!anim && !(bump && t - bump.t < 260) && !dirty) { requestAnimationFrame(loop); return; }
     }
 
     if (anim) {
@@ -1721,8 +1770,8 @@
     }
 
     draw();
-
-    if (t - last > 120) { last = t; tickHUD(); }
+    lastRender = t;
+    dirty = false;
 
     requestAnimationFrame(loop);
   }
