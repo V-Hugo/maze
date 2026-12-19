@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<!--
+  暗影回廊 · 六边形迷宫小游戏
+  游戏由夜子喻开发。
+  Game developed by Ye Ziyu.
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>暗影回廊 · 迷宫</title>
+<style>
+  :root{
+    --ink:#080706;
+    --amber:#ffb066;
+    --bone:#d8c7ae;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--ink);}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+    color:var(--bone);
+    -webkit-user-select:none;user-select:none;
+    -webkit-touch-callout:none;
+    touch-action:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #game{display:block;width:100vw;height:100vh;cursor:crosshair;}
+
+  .hud{
+    position:fixed;left:50%;top:20px;transform:translateX(-50%);
+    z-index:5;pointer-events:none;text-align:center;
+    transition:opacity .6s ease;
+  }
+  .hud.off{opacity:0;}
+  .winhead{
+    position:fixed;left:50%;top:54%;transform:translateX(-50%);
+    z-index:6;pointer-events:none;text-align:center;
+    opacity:0;transition:opacity 1.2s ease;
+  }
+  .winhead.on{opacity:1;}
+  .wname{
+    font-size:20px;letter-spacing:.24em;color:rgba(255,206,156,.72);
+    margin-top:14px;padding-left:.24em;
+  }
+  .winhead .stars{
+    font-size:30px;letter-spacing:.2em;padding-left:.2em;
+    color:rgba(255,206,142,.95);
+    text-shadow:0 0 28px rgba(255,170,90,.35);
+  }
+  .name{
+    font-size:12px;letter-spacing:.26em;color:rgba(255,176,102,.42);
+    margin-bottom:11px;font-weight:500;padding-left:.42em;
+  }
+  .stats{
+    display:flex;gap:26px;justify-content:center;white-space:nowrap;
+  }
+  .stats span{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    font-size:12px;letter-spacing:.1em;color:rgba(216,199,174,.42);
+  }
+  .stats b{
+    font-size:17px;font-weight:500;color:rgba(255,214,170,.82);
+    font-variant-numeric:tabular-nums; letter-spacing:.02em;
+  }
+
+  .seed{
+    position:fixed;right:22px;bottom:18px;z-index:5;
+    font-size:10px;letter-spacing:.14em;color:rgba(216,199,174,.22);
+    pointer-events:none;
+  }
+
+  .tip{
+    position:fixed;left:50%;bottom:16%;transform:translateX(-50%);
+    z-index:5;pointer-events:none;text-align:center;
+    font-size:12px;letter-spacing:.14em;color:rgba(255,200,150,.52);
+    line-height:2.0;
+    opacity:0;transition:opacity 1.4s ease;
+    white-space:nowrap;
+  }
+  .tip.on{opacity:1;}
+  .touch-tip{display:none;}
+  @media (hover:none) and (pointer:coarse){
+    .kbd-tip{display:none;}
+    .touch-tip{display:block;}
+  }
+
+  .mapbox{
+    position:fixed; left:50%; top:50%; z-index:18;
+    padding:12px;
+    background:rgba(16,11,7,.92);
+    border:1px solid rgba(255,176,102,.20);
+    box-shadow:0 0 70px rgba(255,150,70,.13);
+    opacity:0; pointer-events:none;
+    transform:translate(-50%,-50%) scale(.96);
+    transition:opacity .45s ease, transform .55s cubic-bezier(.2,.8,.3,1);
+  }
+  .mapbox.on{opacity:.95; transform:translate(-50%,-50%) scale(1);}
+  .mapbox canvas{display:block;}
+  .mapbox-cap{
+    text-align:center;font-size:10px;letter-spacing:.34em;
+    color:rgba(255,206,156,.48);margin-top:9px;
+  }
+
+  .topbtns{
+    display:flex;gap:8px;justify-content:center;
+    margin:0 0 12px;pointer-events:auto;
+    transition:opacity .5s ease;
+  }
+  .topbtns.off{opacity:0;pointer-events:none;}
+  .topbtns button{
+    appearance:none;cursor:pointer;font:inherit;
+    font-size:11px;letter-spacing:.16em;
+    min-width:88px;text-align:center;
+    padding:6px 14px;
+    background:rgba(255,176,102,.04);
+    border:1px solid rgba(255,176,102,.16);
+    color:rgba(255,206,156,.6);
+    transition:background .25s, border-color .25s, color .25s;
+  }
+  .topbtns button:hover{
+    background:rgba(255,176,102,.13);
+    border-color:rgba(255,176,102,.45);
+    color:rgba(255,220,180,.9);
+  }
+
+  .pause{
+    position:fixed;inset:0;z-index:22;
+    display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center, rgba(12,9,6,.72), rgba(4,3,2,.93));
+    backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+    opacity:0;pointer-events:none;transition:opacity .45s ease;
+  }
+  .pause.on{opacity:1;pointer-events:auto;}
+  .pcard{
+    text-align:center;padding:40px 48px 34px;
+    border:1px solid rgba(255,176,102,.14);
+    background:linear-gradient(180deg, rgba(28,20,14,.74), rgba(12,9,7,.84));
+    box-shadow:0 0 90px rgba(255,150,70,.09), inset 0 1px 0 rgba(255,200,150,.05);
+  }
+  .pcard h1{
+    margin:0 0 8px;font-size:22px;font-weight:400;letter-spacing:.22em;
+    color:rgba(255,214,170,.92);padding-left:.22em;
+  }
+  .pcard p{margin:0 0 28px;font-size:12px;letter-spacing:.26em;color:rgba(216,199,174,.4);}
+  .pcard .rows{display:flex;gap:38px;justify-content:center;margin-bottom:30px;}
+  .pcard .rows div{font-size:11px;letter-spacing:.14em;color:rgba(216,199,174,.4);}
+  .pcard .rows b{
+    display:block;margin-top:9px;font-size:19px;font-weight:400;
+    color:rgba(255,206,156,.9);font-variant-numeric:tabular-nums;
+  }
+  .pbtns{display:flex;gap:10px;justify-content:center;}
+  .pbtns button{
+    appearance:none;border:1px solid rgba(255,176,102,.34);
+    background:rgba(255,176,102,.10);color:rgba(255,210,164,.95);
+    font:inherit;font-size:12px;letter-spacing:.2em;padding:11px 20px;
+    cursor:pointer;transition:.25s ease;
+  }
+  .pbtns button:hover{background:rgba(255,176,102,.14);border-color:rgba(255,176,102,.55);}
+
+  .difficulty{
+    position:fixed;inset:0;z-index:26;
+    display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center, #0a0806 0%, #050403 72%);
+    opacity:0;pointer-events:none;transition:opacity .9s ease;
+  }
+  .difficulty.on{opacity:1;pointer-events:auto;}
+  .dcard{text-align:center;padding:44px 46px 40px;}
+  .dcard h1{
+    margin:0 0 10px;font-size:27px;font-weight:400;letter-spacing:.24em;
+    color:rgba(255,214,170,.92);padding-left:.24em;
+  }
+  .author{
+    margin:0 0 30px;font-size:12px;letter-spacing:.14em;
+    color:rgba(216,199,174,.45);
+  }
+  .dcard p{
+    margin:0 0 32px;font-size:13px;letter-spacing:.3em;
+    color:rgba(216,199,174,.42);
+  }
+  .dopts{
+    display:flex;flex-direction:column;gap:10px;
+    width:min(430px, 90vw);margin:0 auto;
+  }
+  .dopts button{
+    appearance:none;cursor:pointer;font:inherit;
+    width:100%;padding:11px 20px;
+    background:rgba(255,176,102,.04);
+    border:1px solid rgba(255,176,102,.20);
+    color:rgba(255,206,156,.85);
+    transition:background .3s ease, border-color .3s ease, transform .3s ease;
+    display:flex;align-items:center;justify-content:space-between;gap:14px;
+    text-align:left;
+  }
+  .dopts button:hover{
+    background:rgba(255,176,102,.12);
+    border-color:rgba(255,176,102,.5);
+    transform:translateY(-1px);
+  }
+  .dinfo{display:flex;flex-direction:column;gap:3px;}
+  .dopts button b{font-weight:400;font-size:15px;letter-spacing:.1em;}
+  .dopts button small{font-size:12px;letter-spacing:.04em;color:rgba(226,206,180,.62);}
+  .dstars{
+    font-size:12px;letter-spacing:.12em;
+    color:rgba(255,206,142,.85);white-space:nowrap;
+  }
+
+  .win{
+    position:fixed;inset:0;z-index:20;
+    display:flex;align-items:flex-end;justify-content:center;
+    padding-bottom:5vh;
+    background:linear-gradient(180deg,
+      rgba(4,3,2,0) 0%,
+      rgba(4,3,2,.10) 45%,
+      rgba(4,3,2,.72) 100%);
+    opacity:0;pointer-events:none;transition:opacity 2s ease;
+  }
+  .win.on{opacity:1;pointer-events:auto;}
+  .card{
+    text-align:center;padding:34px 46px 30px;
+    border:1px solid rgba(255,176,102,.16);
+    background:linear-gradient(180deg, rgba(28,20,14,.62), rgba(12,9,7,.72));
+    box-shadow:0 0 90px rgba(255,150,70,.10), inset 0 1px 0 rgba(255,200,150,.06);
+    transform:translateY(18px);transition:transform 2s cubic-bezier(.2,.8,.3,1);
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  }
+  .win.on .card{transform:translateY(0);}
+  .card h1{
+    margin:0 0 8px;font-size:24px;font-weight:400;letter-spacing:.3em;
+    color:rgba(255,214,170,.92);
+  }
+  .card h1.stars{
+    font-size:27px;letter-spacing:.34em;padding-left:.34em;
+    color:rgba(255,206,142,.95);
+  }
+  .card p{
+    margin:0 0 26px;font-size:14px;letter-spacing:.18em;
+    color:rgba(216,199,174,.5);
+  }
+  .card .rows{
+    display:flex;gap:38px;justify-content:center;margin-bottom:32px;
+  }
+  .card .rows div{font-size:11px;letter-spacing:.14em;color:rgba(216,199,174,.4);}
+  .card .rows b{
+    display:block;margin-top:9px;font-size:19px;font-weight:400;
+    color:rgba(255,206,156,.9);font-variant-numeric:tabular-nums;
+  }
+  .card button{
+    appearance:none;border:1px solid rgba(255,176,102,.3);
+    background:rgba(255,176,102,.06);color:rgba(255,206,156,.92);
+    font:inherit;font-size:12px;letter-spacing:.3em;padding:12px 30px 12px 34px;
+    cursor:pointer;transition:.25s ease;
+  }
+  .card button:hover{background:rgba(255,176,102,.14);border-color:rgba(255,176,102,.55);}
+
+  .topbtns button,
+  .pbtns button,
+  .dopts button,
+  .card button{border-radius:8px;}
+
+  @media (max-width:640px){
+    .hud{left:50%;top:14px;}
+    .stats{gap:14px;font-size:12px;}
+    .card{padding:28px 26px 26px;}
+    .card .rows{gap:24px;}
+    .mapbox{padding:10px;}
+    .dcard{padding:30px 16px 28px;}
+    .dopts{gap:8px;}
+    .dopts button{width:100%;padding:13px 16px;}
+    .dopts button b{font-size:14px;}
+    .dopts button small{font-size:12px;}
+    .topbtns{gap:6px;margin-bottom:10px;}
+    .topbtns button{padding:6px 11px;font-size:11px;letter-spacing:.08em;}
+    .pcard{padding:30px 24px 26px;}
+    .pcard .rows{gap:22px;}
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="hud off">
+  <div class="name">暗影回廊</div>
+  <div class="topbtns off" id="topbtns">
+    <button id="btnPause">暂停</button>
+    <button id="btnReset">回到初始</button>
+  </div>
+  <div class="stats">
+    <span>步数<b id="stSteps">0</b></span>
+    <span>用时<b id="stTime">00:00</b></span>
+    <span>探索<b id="stSeen">0%</b></span>
+  </div>
+</div>
+
+<div class="winhead" id="winHead">
+  <div class="stars" id="topStars">★</div>
+  <div class="wname">暗影回廊</div>
+</div>
+
+<div class="seed" id="seedTag"></div>
+<div class="tip" id="tip">
+  <div class="kbd-tip">QEADZC 或小键盘 791346 · 六向移动</div>
+  <div class="kbd-tip">点击光点周围的方向也能走一步</div>
+  <div class="touch-tip">点击光点周围的方向移动</div>
+  <div class="touch-tip">也可以直接滑动</div>
+</div>
+
+<div class="mapbox" id="mapbox">
+  <canvas id="mapCanvas"></canvas>
+</div>
+
+<div class="pause" id="pause">
+  <div class="pcard">
+    <h1>暂停</h1>
+    <p>回廊在等你</p>
+    <div class="rows">
+      <div>步数<b id="pSteps">0</b></div>
+      <div>用时<b id="pTime">00:00</b></div>
+      <div>探索<b id="pSeen">0%</b></div>
+    </div>
+    <div class="pbtns">
+      <button id="btnGiveUp">放弃</button>
+      <button id="btnOther">换个地图</button>
+      <button id="btnResume">继续</button>
+    </div>
+  </div>
+</div>
+
+<div class="difficulty on" id="difficulty">
+  <div class="dcard">
+    <h1>暗影回廊</h1>
+    <div class="author">开发：夜子喻</div>
+    <div class="dopts">
+      <button data-r="6"><span class="dinfo"><b>简单</b><small>半径6格</small></span><span class="dstars">★</span></button>
+      <button data-r="8"><span class="dinfo"><b>中等</b><small>半径8格</small></span><span class="dstars">★★</span></button>
+      <button data-r="10"><span class="dinfo"><b>困难</b><small>半径10格</small></span><span class="dstars">★★★</span></button>
+      <button data-r="20"><span class="dinfo"><b>绝境</b><small>半径20格</small></span><span class="dstars">★★★★</span></button>
+      <button data-r="24"><span class="dinfo"><b>地狱</b><small>半径24格</small></span><span class="dstars">★★★★★</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="win" id="win">
+  <div class="card">
+    <h1 class="stars" id="winStars" style="display:none">★</h1>
+    <p id="winSub">你走出了回廊</p>
+    <div class="rows">
+      <div>步数<b id="wSteps">0</b></div>
+      <div>用时<b id="wTime">00:00</b></div>
+      <div>探索<b id="wSeen">0%</b></div>
+    </div>
+    <button id="again">再来一局</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ============================================================
+  //  常量
+  // ============================================================
+  let RADIUS = 9;                          // 六边盘半径（格），由难度选择决定
+  const DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]]; // E NE NW W SW SE
+  const TAU = Math.PI * 2;
+
+  const MEMORY_LIFE = 7;   // 记忆窗口（步）；超过就忘掉那格
+  const BRAID = 0.3;       // 死胡同被打通成环路的概率
+  let MIN_LEN = 60;        // 起点到终点的最短路径下限（格），随半径走
+
+  const KEYMAP = {
+    KeyD: 0, ArrowRight: 0, Numpad6: 0,
+    KeyE: 1, Numpad9: 1,
+    KeyQ: 2, Numpad7: 2,
+    KeyA: 3, ArrowLeft: 3, Numpad4: 3,
+    KeyZ: 4, Numpad1: 4,
+    KeyC: 5, Numpad3: 5
+  };
+
+  // ============================================================
+  //  工具
+  // ============================================================
+  const kOf = (q, r) => q + ',' + r;
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function hexCenter(q, r) {
+    return { x: S * Math.sqrt(3) * (q + r / 2), y: S * 1.5 * r };
+  }
+
+  // 边 d 的法线方向必须与 DIRS[d] 的像素方向一致：
+  // DIRS[d] 的屏幕角是 -60d，所以边 d 的两个顶点角是 -60d±30。
+  function edgePt(cx, cy, d, idx, rad) {   // idx: 0/1 两个端点
+    const k = (6 - d - idx + 12) % 6;
+    const a = (30 + 60 * k) * Math.PI / 180;
+    return { x: cx + rad * Math.cos(a), y: cy + rad * Math.sin(a) };
+  }
+
+  function edgePoint(cx, cy, d, idx) { return edgePt(cx, cy, d, idx, S); }
+
+  function axialRound(q, r) {
+    let x = q, z = r, y = -x - z;
+    let rx = Math.round(x), ry = Math.round(y), rz = Math.round(z);
+    const dx = Math.abs(rx - x), dy = Math.abs(ry - y), dz = Math.abs(rz - z);
+    if (dx > dy && dx > dz) rx = -ry - rz;
+    else if (dy > dz) ry = -rx - rz;
+    else rz = -rx - ry;
+    return { q: rx, r: rz };
+  }
+
+  function fmtTime(ms) {
+    const s = Math.floor(ms / 1000);
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  // ============================================================
+  //  状态
+  // ============================================================
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  let W = 0, H = 0, DPR = 1, S = 40;
+  let cells = null, walls = null, totalCells = 0, seenCount = 0;
+  let startCell = null, goalCell = null;
+  let player = null;
+  let cam = { x: 0, y: 0 };
+  let anim = null;
+  let queued = null;
+  let bump = null;
+  let pathLine = [];
+  let seed = 0;
+  let steps = 0, startedAt = 0, elapsed = 0, won = false;
+  let seenMaps = new Set();
+  let mapTimer = 0;
+  let lastFrame = null;
+  let winStart = 0;
+  let idleTimer = 0;
+  let paused = false;
+  let pauseStart = 0;
+  let gaveUp = false;
+  let hudTick = 0;
+  let now = 0;
+
+  const el = {
+    hud: document.querySelector('.hud'),
+    topStars: document.getElementById('topStars'),
+    steps: document.getElementById('stSteps'),
+    time:  document.getElementById('stTime'),
+    seen:  document.getElementById('stSeen'),
+    seed:  document.getElementById('seedTag'),
+    tip:   document.getElementById('tip'),
+    win:   document.getElementById('win'),
+    wTime: document.getElementById('wTime'),
+    wSteps:document.getElementById('wSteps'),
+    wSeen: document.getElementById('wSeen'),
+    winStars: document.getElementById('winStars'),
+    winSub: document.getElementById('winSub'),
+    winHead: document.getElementById('winHead'),
+    again: document.getElementById('again'),
+    mapbox: document.getElementById('mapbox'),
+    mapCanvas: document.getElementById('mapCanvas'),
+    difficulty: document.getElementById('difficulty'),
+    topbtns: document.getElementById('topbtns'),
+    pauseBox: document.getElementById('pause'),
+    pTime: document.getElementById('pTime'),
+    pSteps: document.getElementById('pSteps'),
+    pSeen: document.getElementById('pSeen'),
+    btnPause: document.getElementById('btnPause'),
+    btnReset: document.getElementById('btnReset'),
+    btnOther: document.getElementById('btnOther'),
+    btnResume: document.getElementById('btnResume'),
+    btnGiveUp: document.getElementById('btnGiveUp')
+  };
+
+  // ============================================================
+  //  生成
+  // ============================================================
+  function generate(sd) {
+    seed = sd >>> 0;
+    const rng = mulberry32(seed);
+
+    cells = new Map();
+    for (let q = -RADIUS; q <= RADIUS; q++) {
+      const lo = Math.max(-RADIUS, -q - RADIUS);
+      const hi = Math.min(RADIUS, -q + RADIUS);
+      for (let r = lo; r <= hi; r++) {
+        cells.set(kOf(q, r), { q: q, r: r, open: [0,0,0,0,0,0], seen: false, vis: false, stepped: false, mapSpot: false });
+      }
+    }
+    totalCells = cells.size;
+    seenCount = 0;
+
+    // --- 生成树（迭代 DFS 回溯）---
+    const all = Array.from(cells.values());
+    const root = all[(rng() * all.length) | 0];
+    const stack = [root];
+    const visited = new Set([kOf(root.q, root.r)]);
+
+    while (stack.length) {
+      const cur = stack[stack.length - 1];
+      const cand = [];
+      for (let d = 0; d < 6; d++) {
+        const nq = cur.q + DIRS[d][0], nr = cur.r + DIRS[d][1];
+        const nk = kOf(nq, nr);
+        if (cells.has(nk) && !visited.has(nk)) cand.push([d, nk]);
+      }
+      if (cand.length) {
+        const pick = cand[(rng() * cand.length) | 0];
+        const d = pick[0], nk = pick[1];
+        const nb = cells.get(nk);
+        cur.open[d] = 1;
+        nb.open[(d + 3) % 6] = 1;
+        visited.add(nk);
+        stack.push(nb);
+      } else {
+        stack.pop();
+      }
+    }
+
+    // --- 环路：按概率打通死胡同，让回路代替死路 ---
+    braidMaze(rng);
+
+    // --- 随机起点 / 随机终点，最短路径不少于 MIN_LEN ---
+    const pair = pickStartGoal(rng);
+    startCell = pair.start;
+    goalCell  = pair.goal;
+
+    // 起点/终点至少留两个出口，避免开局视野只有一条缝
+    ensureDegree(startCell, 2);
+    ensureDegree(goalCell, 2);
+
+    // --- 深死胡同的尽头放一张地图 ---
+    markDeepDeadEnds();
+
+    // --- 墙列表：每条墙只登记一次 ---
+    walls = [];
+    for (const c of cells.values()) {
+      for (let d = 0; d < 6; d++) {
+        if (c.open[d]) continue;
+        const nk = kOf(c.q + DIRS[d][0], c.r + DIRS[d][1]);
+        const hasN = cells.has(nk);
+        if (hasN && d >= 3) continue;     // 由邻居登记
+        const nb = hasN ? cells.get(nk) : null;
+        walls.push({ c: c, n: nb, d: d });
+      }
+    }
+
+    // --- 重置玩家 ---
+    const sp = hexCenter(startCell.q, startCell.r);
+    player = { cell: startCell, x: sp.x, y: sp.y, rx: sp.x, ry: sp.y };
+    cam.x = sp.x; cam.y = sp.y;
+    anim = null; bump = null; queued = null;
+    pathLine = [kOf(startCell.q, startCell.r)];
+    steps = 0; startedAt = 0; elapsed = 0; won = false;
+    seenMaps = new Set();
+    clearTimeout(mapTimer);
+    el.mapbox.classList.remove('on');
+    overviewDrawn = false;
+    startCell.stepped = true;
+
+    updateVision();
+    el.win.classList.remove('on');
+    el.topbtns.classList.remove('off');
+    el.pauseBox.classList.remove('on');
+    el.winHead.classList.remove('on');
+    el.hud.classList.remove('off');
+    paused = false;
+    gaveUp = false;
+    el.seed.textContent = 'SEED ' + seed;
+    refreshHUD(true);
+  }
+
+  // 打通死胡同：把一个只有一条出口的格子再开一扇门，形成小环
+  function braidMaze(rng) {
+    const dead = [];
+    for (const c of cells.values()) {
+      let deg = 0;
+      for (let d = 0; d < 6; d++) if (c.open[d]) deg++;
+      if (deg === 1) dead.push(c);
+    }
+    for (const c of dead) {
+      if (rng() >= BRAID) continue;
+      const opts = [];
+      for (let d = 0; d < 6; d++) {
+        if (c.open[d]) continue;
+        if (!cells.has(kOf(c.q + DIRS[d][0], c.r + DIRS[d][1]))) continue;
+        opts.push(d);
+      }
+      if (!opts.length) continue;
+      const d = opts[(rng() * opts.length) | 0];
+      c.open[d] = 1;
+      const nb = cells.get(kOf(c.q + DIRS[d][0], c.r + DIRS[d][1]));
+      if (nb) nb.open[(d + 3) % 6] = 1;
+    }
+  }
+
+  function bfs(frm) {
+    const dist = new Map([[frm, 0]]);
+    const q = [frm];
+    for (let i = 0; i < q.length; i++) {
+      const c = q[i];
+      const dd = dist.get(c);
+      for (let d = 0; d < 6; d++) {
+        if (!c.open[d]) continue;
+        const nb = cells.get(kOf(c.q + DIRS[d][0], c.r + DIRS[d][1]));
+        if (!nb || dist.has(nb)) continue;
+        dist.set(nb, dd + 1);
+        q.push(nb);
+      }
+    }
+    return dist;
+  }
+
+  // 随机起终点：先量出全图直径，再在满足最短路径下限的格里随机抽
+  function pickStartGoal(rng) {
+    const all = Array.from(cells.values());
+
+    // 直径：两次 BFS
+    const d0 = bfs(all[0]);
+    let a = all[0];
+    for (const c of all) if ((d0.get(c) || 0) > (d0.get(a) || 0)) a = c;
+    const d1 = bfs(a);
+    let b = a;
+    for (const c of all) if ((d1.get(c) || 0) > (d1.get(b) || 0)) b = c;
+    const diam = d1.get(b) || 0;
+
+    // 下限不能超过直径的九成，否则几乎抽不到
+    const need = Math.max(10, Math.min(MIN_LEN, Math.floor(diam * 0.9)));
+
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const s = all[(rng() * all.length) | 0];
+      const dist = bfs(s);
+      const cand = [];
+      for (const c of all) {
+        if ((dist.get(c) || 0) >= need) cand.push(c);
+      }
+      if (cand.length) {
+        return { start: s, goal: cand[(rng() * cand.length) | 0] };
+      }
+    }
+    return { start: a, goal: b };
+  }
+
+  // 死胡同要够深才在尽头放地图：深度阈值跟着难度走（最多 10）
+  function markDeepDeadEnds() {
+    const need = Math.min(RADIUS, 10);
+    for (const c of cells.values()) c.mapSpot = false;
+
+    for (const c of cells.values()) {
+      let deg = 0;
+      for (let d = 0; d < 6; d++) if (c.open[d]) deg++;
+      if (deg !== 1) continue;
+
+      let prev = null, cur = c, len = 1;
+      for (let guard = 0; guard < 80; guard++) {
+        let next = null;
+        for (let d = 0; d < 6; d++) {
+          if (!cur.open[d]) continue;
+          const nb = cells.get(kOf(cur.q + DIRS[d][0], cur.r + DIRS[d][1]));
+          if (!nb || nb === prev) continue;
+          next = nb;
+          break;
+        }
+        if (!next) break;
+        let ndeg = 0;
+        for (let d = 0; d < 6; d++) if (next.open[d]) ndeg++;
+        if (ndeg >= 3) break;         // 碰到岔路口，到头
+        prev = cur; cur = next; len++;
+      }
+      if (len >= need) c.mapSpot = true;
+    }
+  }
+
+  // 起点到终点的最短路径（格子序列）
+  function shortestPath(a, b) {
+    const prev = new Map();
+    const q = [a];
+    const seen = new Set([kOf(a.q, a.r)]);
+    for (let i = 0; i < q.length; i++) {
+      const c = q[i];
+      if (c === b) break;
+      for (let d = 0; d < 6; d++) {
+        if (!c.open[d]) continue;
+        const nk = kOf(c.q + DIRS[d][0], c.r + DIRS[d][1]);
+        if (seen.has(nk)) continue;
+        const nb = cells.get(nk);
+        if (!nb) continue;
+        seen.add(nk);
+        prev.set(nb, c);
+        q.push(nb);
+      }
+    }
+    if (!prev.has(b)) return [a];
+    const out = [];
+    let cur = b;
+    while (cur && cur !== a) { out.push(cur); cur = prev.get(cur); }
+    out.push(a);
+    return out.reverse();
+  }
+
+  function ensureDegree(cell, minDeg) {
+    let deg = 0;
+    for (let d = 0; d < 6; d++) if (cell.open[d]) deg++;
+    if (deg >= minDeg) return;
+    const opts = [];
+    for (let d = 0; d < 6; d++) {
+      if (cell.open[d]) continue;
+      if (!cells.has(kOf(cell.q + DIRS[d][0], cell.r + DIRS[d][1]))) continue;
+      opts.push(d);
+    }
+    // 洗一下，避免每次都从同一个方向开
+    for (let i = opts.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      const t = opts[i]; opts[i] = opts[j]; opts[j] = t;
+    }
+    while (deg < minDeg && opts.length) {
+      const d = opts.pop();
+      cell.open[d] = 1;
+      const nb = cells.get(kOf(cell.q + DIRS[d][0], cell.r + DIRS[d][1]));
+      if (nb) nb.open[(d + 3) % 6] = 1;
+      deg++;
+    }
+  }
+
+  function reachable(a, b) {
+    const seen = new Set([kOf(a.q, a.r)]);
+    const q = [a];
+    while (q.length) {
+      const c = q.shift();
+      if (c === b) return true;
+      for (let d = 0; d < 6; d++) {
+        if (!c.open[d]) continue;
+        const nk = kOf(c.q + DIRS[d][0], c.r + DIRS[d][1]);
+        if (seen.has(nk)) continue;
+        const nb = cells.get(nk);
+        if (nb) { seen.add(nk); q.push(nb); }
+      }
+    }
+    return false;
+  }
+
+  // ============================================================
+  //  视野
+  // ============================================================
+  function updateVision() {
+    if (!player) return;
+    for (const c of cells.values()) c.vis = false;
+
+    const p = player.cell;
+    p.vis = true;
+    p.memAt = steps;
+    // 起点不计入探索率
+    if (!p.seen) { p.seen = true; if (p !== startCell) seenCount++; }
+
+    for (let d = 0; d < 6; d++) {
+      if (!p.open[d]) continue;
+      const nb = cells.get(kOf(p.q + DIRS[d][0], p.r + DIRS[d][1]));
+      if (!nb) continue;
+      nb.vis = true;
+      nb.memAt = steps;
+      if (!nb.seen) { nb.seen = true; seenCount++; }
+    }
+  }
+
+  // 记忆：最近 MEMORY_LIFE 步内见过的格子还记得，更早的忘掉
+  function remembered(c) {
+    return c.memAt !== undefined && (steps - c.memAt) < MEMORY_LIFE;
+  }
+
+  // ============================================================
+  //  移动
+  // ============================================================
+  function tryMove(d) {
+    if (won || !player || paused) return;
+    noteAction();
+    if (anim) { queued = d; return; }
+
+    const c = player.cell;
+    if (!c.open[d]) { bump = { c: c, d: d, t: now }; return; }
+
+    const nq = c.q + DIRS[d][0], nr = c.r + DIRS[d][1];
+    const nb = cells.get(kOf(nq, nr));
+    if (!nb) { bump = { c: c, d: d, t: now }; return; }
+
+    const a = hexCenter(c.q, c.r), b = hexCenter(nq, nr);
+    anim = { from: a, to: b, t0: now, dur: 145 };
+    player.cell = nb;
+    steps++;
+    if (!startedAt) startedAt = performance.now();
+    pathLine.push(kOf(nb.q, nb.r));
+    nb.stepped = true;
+
+    updateVision();
+    refreshHUD();
+
+    if (nb.mapSpot) {
+      showSpotMap(nb);
+    }
+
+    if (nb === goalCell) {
+      won = true;
+      el.topbtns.classList.add('off');
+      winStart = now;
+      // 缓存进门那一刻的画面，作为 5 秒渐变的底
+      try {
+        lastFrame = document.createElement('canvas');
+        lastFrame.width = canvas.width;
+        lastFrame.height = canvas.height;
+        lastFrame.getContext('2d').drawImage(canvas, 0, 0);
+      } catch (e) { lastFrame = null; }
+      setTimeout(finish, 0);
+    }
+  }
+
+  function finish() {
+    const ms = startedAt ? (performance.now() - startedAt) : 0;
+    const stars = RADIUS >= 24 ? 5 : RADIUS >= 20 ? 4 : RADIUS >= 10 ? 3 : RADIUS >= 8 ? 2 : 1;
+    el.winStars.textContent = '★'.repeat(stars);
+    el.topStars.textContent = '★'.repeat(stars);
+    el.winHead.classList.add('on');
+    el.hud.classList.add('off');
+    el.winSub.textContent = gaveUp ? '你放弃了这一局' : '你走出了回廊';
+    el.wTime.textContent = fmtTime(ms);
+    el.wSteps.textContent = steps;
+    el.wSeen.textContent = seenPct() + '%';
+    el.win.classList.add('on');
+  }
+
+  // ============================================================
+  //  画布尺寸
+  // ============================================================
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    S = Math.max(24, Math.min(52, Math.min(W, H) / 13.5));
+    if (!grain) buildGrain();
+    initDust();
+    overviewDrawn = false;
+    if (player) { cam.x = player.rx; cam.y = player.ry; }
+  }
+
+  // ============================================================
+  //  质感：噪点 + 浮尘
+  // ============================================================
+  let grain = null;
+  let dust = [];
+
+  function buildGrain() {
+    const c = document.createElement('canvas');
+    c.width = 96; c.height = 96;
+    const g = c.getContext('2d');
+    const img = g.createImageData(96, 96);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 132 + (Math.random() * 2 - 1) * 46;
+      img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 26;
+    }
+    g.putImageData(img, 0, 0);
+    grain = ctx.createPattern(c, 'repeat');
+  }
+
+  function initDust() {
+    dust = [];
+    for (let i = 0; i < 64; i++) {
+      dust.push({
+        x: (Math.random() - 0.5) * S * 15,
+        y: (Math.random() - 0.5) * S * 15,
+        r: 0.5 + Math.random() * 1.5,
+        p: Math.random() * TAU,
+        sp: 0.10 + Math.random() * 0.25,
+        a: 0.10 + Math.random() * 0.26
+      });
+    }
+  }
+
+  // ============================================================
+  //  绘制
+  // ============================================================
+  function hexPathOn(g, cx, cy, rad) {
+    g.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = (30 + 60 * k) * Math.PI / 180;
+      const x = cx + rad * Math.cos(a), y = cy + rad * Math.sin(a);
+      if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.closePath();
+  }
+
+  function hexPath(cx, cy, rad) { hexPathOn(ctx, cx, cy, rad); }
+
+  // ---------- 缩略图用的布局：把整座迷宫塞进一个盒子 ----------
+  function hexDist(aq, ar, bq, br) {
+    const dq = aq - bq, dr = ar - br, ds = -dq - dr;
+    return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(ds));
+  }
+
+  function fitLayout(cw, ch, pad, region) {
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (const c of cells.values()) {
+      if (region && hexDist(c.q, c.r, region.q, region.r) > region.radius) continue;
+      const x = Math.sqrt(3) * (c.q + c.r / 2);
+      const y = 1.5 * c.r;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    if (minX > maxX) { minX = -1; maxX = 1; minY = -1; maxY = 1; }
+    const bw = (maxX - minX) + 2.4;
+    const bh = (maxY - minY) + 2.4;
+    const s = Math.min((cw - pad * 2) / bw, (ch - pad * 2) / bh);
+    return {
+      s: s,
+      ox: cw / 2 - ((minX + maxX) / 2) * s,
+      oy: ch / 2 - ((minY + maxY) / 2) * s
+    };
+  }
+
+  function cellXY(q, r, L) {
+    return {
+      x: Math.sqrt(3) * (q + r / 2) * L.s + L.ox,
+      y: 1.5 * r * L.s + L.oy
+    };
+  }
+
+  function addHexPath(cx, cy, rad) {
+    for (let k = 0; k < 6; k++) {
+      const a = (30 + 60 * k) * Math.PI / 180;
+      const x = cx + rad * Math.cos(a), y = cy + rad * Math.sin(a);
+      if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
+
+  function draw() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    if (won) { drawOverview(); return; }
+
+    ctx.fillStyle = '#080706';
+    ctx.fillRect(0, 0, W, H);
+
+    if (!player) return;
+
+    // 相机平滑
+    cam.x += (player.rx - cam.x) * 0.14;
+    cam.y += (player.ry - cam.y) * 0.14;
+    const ox = W / 2 - cam.x;
+    const oy = H / 2 - cam.y;
+
+    const pad = S * 2.2;
+    const breathe = 0.5 + 0.5 * Math.sin(now * 0.0016);
+
+    // ---------- 地面 ----------
+    for (const c of cells.values()) {
+      if (!remembered(c)) continue;
+      const p = hexCenter(c.q, c.r);
+      const x = p.x + ox, y = p.y + oy;
+      if (x < -pad || x > W + pad || y < -pad || y > H + pad) continue;
+
+      hexPath(x, y, S * 1.005);
+      if (c.vis) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, S * 1.0);
+        g.addColorStop(0, '#57422c');
+        g.addColorStop(0.58, '#3f3022');
+        g.addColorStop(1, '#2b2119');
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = '#17150f';
+      }
+      ctx.fill();
+      if (!c.vis) {
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(94,80,66,.14)';
+        ctx.stroke();
+      }
+    }
+
+    // ---------- 玩家 ----------
+    ctx.lineCap = 'round';
+
+    for (let pass = 0; pass < 3; pass++) {
+      ctx.beginPath();
+      let any = false;
+
+      for (let i = 0; i < walls.length; i++) {
+        const w = walls[i];
+        const c = w.c, nb = w.n;
+        const cShow = remembered(c), nShow = nb ? remembered(nb) : false;
+        if (!cShow && !nShow) continue;
+
+        const cVis = c.vis, nVis = nb ? nb.vis : false;
+        let level = 0;
+        if (cVis && nVis) level = 2;
+        else if (cVis || nVis) level = 1;
+
+        if (level !== pass) continue;
+
+        const p = hexCenter(c.q, c.r);
+        const cx = p.x + ox, cy = p.y + oy;
+        if (cx < -pad || cx > W + pad || cy < -pad || cy > H + pad) continue;
+
+        const a1 = edgePoint(cx, cy, w.d, 0);
+        const a2 = edgePoint(cx, cy, w.d, 1);
+        ctx.moveTo(a1.x, a1.y);
+        ctx.lineTo(a2.x, a2.y);
+        any = true;
+      }
+      if (!any) continue;
+
+      if (pass === 2) {
+        ctx.lineWidth = Math.max(2, S * 0.21);
+        ctx.strokeStyle = '#120d0a';
+        ctx.stroke();
+        ctx.lineWidth = Math.max(1.5, S * 0.085);
+        ctx.strokeStyle = '#4f3f2f';
+        ctx.stroke();
+        ctx.lineWidth = Math.max(1, S * 0.03);
+        ctx.strokeStyle = 'rgba(196,158,116,.26)';
+        ctx.stroke();
+      } else if (pass === 1) {
+        ctx.lineWidth = Math.max(2, S * 0.20);
+        ctx.strokeStyle = '#110d09';
+        ctx.stroke();
+        ctx.lineWidth = Math.max(1, S * 0.075);
+        ctx.strokeStyle = '#41332A';
+        ctx.stroke();
+        ctx.lineWidth = Math.max(1, S * 0.024);
+        ctx.strokeStyle = 'rgba(178,142,104,.18)';
+        ctx.stroke();
+      } else {
+        ctx.lineWidth = Math.max(2, S * 0.16);
+        ctx.strokeStyle = '#100d0b';
+        ctx.stroke();
+        ctx.lineWidth = Math.max(1, S * 0.042);
+        ctx.strokeStyle = 'rgba(104,86,68,.22)';
+        ctx.stroke();
+      }
+    }
+
+    // ---------- 撞墙闪烁 ----------
+    if (bump && now - bump.t < 260) {
+      const k = (260 - (now - bump.t)) / 260;
+      const p = hexCenter(bump.c.q, bump.c.r);
+      const cx = p.x + ox, cy = p.y + oy;
+      const a1 = edgePoint(cx, cy, bump.d, 0);
+      const a2 = edgePoint(cx, cy, bump.d, 1);
+      ctx.beginPath();
+      ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y);
+      ctx.lineWidth = Math.max(2, S * 0.16);
+      ctx.strokeStyle = 'rgba(255,186,120,' + (0.55 * k) + ')';
+      ctx.stroke();
+    }
+
+    // ---------- 地图道具 ----------
+    for (const c of cells.values()) {
+      if (!c.mapSpot || !remembered(c)) continue;
+      const p = hexCenter(c.q, c.r);
+      const x = p.x + ox, y = p.y + oy;
+      if (x < -pad || x > W + pad || y < -pad || y > H + pad) continue;
+      drawMapIcon(x, y, S * (c.vis ? 1 : 0.8), c.vis);
+    }
+
+    // ---------- 起点 ----------
+    if (remembered(startCell)) {
+      const p = hexCenter(startCell.q, startCell.r);
+      const x = p.x + ox, y = p.y + oy;
+      ctx.beginPath();
+      ctx.arc(x, y, S * 0.30, 0, TAU);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = startCell.vis ? 'rgba(170,130,90,.55)' : 'rgba(110,86,62,.30)';
+      ctx.stroke();
+    }
+
+    // ---------- 终点石门 ----------
+    if (remembered(goalCell)) drawGoal(goalCell, ox, oy, breathe);
+
+    // ---------- 玩家 ----------
+    const px = player.rx + ox, py = player.ry + oy;
+
+    // 地面光池（只落在可见格内）
+    ctx.save();
+    ctx.beginPath();
+    for (const c of cells.values()) {
+      if (!c.vis) continue;
+      const p = hexCenter(c.q, c.r);
+      addHexPath(p.x + ox, p.y + oy, S * 1.005);
+    }
+    ctx.clip();
+
+    ctx.globalCompositeOperation = 'lighter';
+    const pool = ctx.createRadialGradient(px, py, 0, px, py, S * 2.6);
+    const pl = 0.18 + 0.035 * breathe;
+    pool.addColorStop(0,    'rgba(255,180,106,' + pl + ')');
+    pool.addColorStop(0.30, 'rgba(255,152,76,' + (pl * 0.58) + ')');
+    pool.addColorStop(0.64, 'rgba(240,122,52,' + (pl * 0.16) + ')');
+    pool.addColorStop(1,    'rgba(220,100,40,0)');
+    ctx.fillStyle = pool;
+    ctx.fillRect(px - S * 4, py - S * 4, S * 8, S * 8);
+    ctx.restore();
+
+    // 浮尘
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < dust.length; i++) {
+      const d = dust[i];
+      d.x += Math.cos(d.p + now * 0.00021) * d.sp;
+      d.y -= d.sp * 0.55 + Math.sin(now * 0.00033 + d.p) * 0.16;
+      if (d.y < -S * 7.5) {
+        d.y = S * 7.5;
+        d.x = (Math.random() - 0.5) * S * 15;
+      }
+      const ddx = px + d.x, ddy = py + d.y;
+      const dist = Math.hypot(d.x, d.y);
+      const fade = 1 - dist / (S * 7.5);
+      if (fade <= 0) continue;
+      ctx.globalAlpha = d.a * fade * (0.55 + 0.45 * breathe) * 0.75;
+      ctx.fillStyle = '#ffc78e';
+      ctx.beginPath();
+      ctx.arc(ddx, ddy, d.r, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // 灯芯
+    const core = ctx.createRadialGradient(px, py, 0, px, py, S * 0.95);
+    core.addColorStop(0, 'rgba(255,236,200,.95)');
+    core.addColorStop(0.28, 'rgba(255,196,130,.55)');
+    core.addColorStop(1, 'rgba(255,150,70,0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(px, py, S * 0.95, 0, TAU);
+    ctx.fill();
+
+    // 所在格的暗示边
+    const pc = hexCenter(player.cell.q, player.cell.r);
+    hexPath(pc.x + ox, pc.y + oy, S * 0.87);
+    ctx.strokeStyle = 'rgba(255,200,144,.14)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 人形
+    ctx.beginPath();
+    ctx.arc(px, py, S * 0.155, 0, TAU);
+    ctx.fillStyle = 'rgba(255,240,214,.95)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(px, py, S * 0.155 + 2, 0, TAU);
+    ctx.strokeStyle = 'rgba(255,190,120,.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 鼠标悬停的方向提示
+    if (hoverDir >= 0 && player.cell.open[hoverDir]) {
+      const a = dirAngle(hoverDir);
+      const hx = px + Math.cos(a) * S * 0.62;
+      const hy = py + Math.sin(a) * S * 0.62;
+      ctx.beginPath();
+      ctx.arc(hx, hy, S * 0.075, 0, TAU);
+      ctx.fillStyle = 'rgba(255,214,160,.5)';
+      ctx.fill();
+    }
+
+    // ---------- 胶片颗粒 ----------
+    if (grain) {
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = grain;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // ---------- 暗角 ----------
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.22, W / 2, H / 2, Math.max(W, H) * 0.78);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.55, 'rgba(0,0,0,.30)');
+    vg.addColorStop(1, 'rgba(0,0,0,.86)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // ============================================================
+  //  地图道具 / 通关全貌
+  // ============================================================
+  function drawMapIcon(cx, cy, s, lit) {
+    const w = s * 0.4, h = s * 0.3;
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h / 2, w, h);
+    ctx.fillStyle = lit ? 'rgba(255,226,180,.26)' : 'rgba(150,120,88,.12)';
+    ctx.fill();
+    ctx.strokeStyle = lit ? 'rgba(255,214,160,.85)' : 'rgba(150,120,88,.42)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 卷轴两端
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 - s * 0.035, -h / 2);
+    ctx.lineTo(-w / 2 - s * 0.035, h / 2);
+    ctx.moveTo(w / 2 + s * 0.035, -h / 2);
+    ctx.lineTo(w / 2 + s * 0.035, h / 2);
+    ctx.stroke();
+
+    // 卷上的一道路线
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.3, h * 0.12);
+    ctx.lineTo(-w * 0.08, -h * 0.14);
+    ctx.lineTo(w * 0.1, h * 0.16);
+    ctx.lineTo(w * 0.3, -h * 0.06);
+    ctx.strokeStyle = lit ? 'rgba(255,220,170,.7)' : 'rgba(150,120,88,.35)';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function showSpotMap(cell) {
+    drawSpotMap(cell);
+    el.mapbox.classList.add('on');
+    clearTimeout(mapTimer);
+    mapTimer = setTimeout(function () { el.mapbox.classList.remove('on'); }, 5200);
+  }
+
+  function drawSpotMap(cell) {
+    const cv = el.mapCanvas;
+    const narrow = window.innerWidth < 640;
+    // 手机端左右贴边；桌面固定 400 宽
+    const cw = narrow ? (window.innerWidth - 24) : 400;
+    const ch = Math.round(cw * 0.84);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.floor(cw * dpr);
+    cv.height = Math.floor(ch * dpr);
+    cv.style.width = cw + 'px';
+    cv.style.height = ch + 'px';
+
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, cw, ch);
+
+    // 整张盘：走过的格子里是「半记忆」的暗棕，没到过的更暗
+    const L = fitLayout(cw, ch, 8);
+
+    for (const c of cells.values()) {
+      const p = cellXY(c.q, c.r, L);
+      hexPathOn(g, p.x, p.y, L.s * 0.9);
+      g.fillStyle = c.seen ? '#31261a' : '#181510';
+      g.fill();
+      g.strokeStyle = c.seen ? 'rgba(142,114,86,.30)' : 'rgba(84,71,57,.18)';
+      g.lineWidth = 0.7;
+      g.stroke();
+    }
+
+    const p = cellXY(cell.q, cell.r, L);
+
+    // 起点：和主视角一样用一个圆圈，不用六边形轮廓
+    const sp2 = cellXY(startCell.q, startCell.r, L);
+    g.beginPath();
+    g.arc(sp2.x, sp2.y, L.s * 0.5, 0, TAU);
+    g.strokeStyle = 'rgba(206,168,120,.92)';
+    g.lineWidth = 1.4;
+    g.stroke();
+
+    // 简单档：地图上顺带标出终点，方便找路
+    if (RADIUS <= 6) {
+      const gp2 = cellXY(goalCell.q, goalCell.r, L);
+      g.beginPath();
+      g.arc(gp2.x, gp2.y, L.s * 0.55, 0, TAU);
+      g.strokeStyle = 'rgba(255,214,140,.95)';
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.beginPath();
+      g.arc(gp2.x, gp2.y, L.s * 0.16, 0, TAU);
+      g.fillStyle = 'rgba(255,214,140,.95)';
+      g.fill();
+    }
+
+    // 淡淡的准星，帮忙定位
+    g.beginPath();
+    g.moveTo(p.x, 0); g.lineTo(p.x, ch);
+    g.moveTo(0, p.y); g.lineTo(cw, p.y);
+    g.strokeStyle = 'rgba(255,176,102,.10)';
+    g.lineWidth = 1;
+    g.stroke();
+
+    hexPathOn(g, p.x, p.y, L.s * 0.9);
+    g.fillStyle = 'rgba(255,176,102,.88)';
+    g.fill();
+    g.strokeStyle = 'rgba(255,234,204,.95)';
+    g.lineWidth = 1.3;
+    g.stroke();
+  }
+
+  function drawOverview(alpha) {
+    if (lastFrame) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(lastFrame, 0, 0);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    } else {
+      ctx.fillStyle = '#070605';
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.fillStyle = 'rgba(7,6,5,' + (0.97 * alpha) + ')';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    const L = fitLayout(W, H * 0.52, Math.min(W, H) * 0.05);
+    L.oy += H * 0.055;
+    const s = L.s;
+
+    // 底：全部格子（起点不算「走过的区域」）
+    for (const c of cells.values()) {
+      const p = cellXY(c.q, c.r, L);
+      hexPathOn(ctx, p.x, p.y, s * 0.96);
+      ctx.fillStyle = (c.stepped && c !== startCell) ? '#332619' : '#12100b';
+      ctx.fill();
+    }
+
+    // 墙
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const w of walls) {
+      const p = cellXY(w.c.q, w.c.r, L);
+      const a1 = edgePt(p.x, p.y, w.d, 0, s);
+      const a2 = edgePt(p.x, p.y, w.d, 1, s);
+      ctx.moveTo(a1.x, a1.y);
+      ctx.lineTo(a2.x, a2.y);
+    }
+    ctx.lineWidth = Math.max(0.8, s * 0.16);
+    ctx.strokeStyle = '#54463a';
+    ctx.stroke();
+
+    // 走过的区域只用底色区分，边线一根都不加（加了就会像墙）
+
+
+    // 最短路线：小半径圆角 + 压暗
+    const sp = shortestPath(startCell, goalCell);
+    if (sp.length > 1) {
+      const pts = sp.map(function (c) { return cellXY(c.q, c.r, L); });
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        ctx.arcTo(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, s * 0.34);
+      }
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+      ctx.lineWidth = Math.max(1.4, s * 0.13);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(104,172,220,.40)';
+      ctx.stroke();
+    }
+
+    // 起点
+    const sp2 = cellXY(startCell.q, startCell.r, L);
+    ctx.beginPath();
+    ctx.arc(sp2.x, sp2.y, s * 0.42, 0, TAU);
+    ctx.strokeStyle = 'rgba(190,150,105,.7)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // 终点
+    const gp = cellXY(goalCell.q, goalCell.r, L);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const gg = ctx.createRadialGradient(gp.x, gp.y, 0, gp.x, gp.y, s * 2.4);
+    gg.addColorStop(0, 'rgba(255,206,142,.55)');
+    gg.addColorStop(1, 'rgba(255,170,90,0)');
+    ctx.fillStyle = gg;
+    ctx.beginPath();
+    ctx.arc(gp.x, gp.y, s * 2.4, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(gp.x, gp.y, s * 0.30, 0, TAU);
+    ctx.fillStyle = '#ffd9a0';
+    ctx.fill();
+
+    // 玩家最后的落点
+    const pp = cellXY(player.cell.q, player.cell.r, L);
+    ctx.beginPath();
+    ctx.arc(pp.x, pp.y, s * 0.18, 0, TAU);
+    ctx.fillStyle = '#fff2d8';
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawGoal(g, ox, oy, breathe) {
+    const p = hexCenter(g.q, g.r);
+    const x = p.x + ox, y = p.y + oy;
+    const w = S * 0.78, h = S * 1.05;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // 门后透光
+    if (g.vis) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const gl = ctx.createRadialGradient(0, -h * 0.12, 0, 0, -h * 0.12, S * 2.4);
+      const a = 0.20 + 0.10 * breathe;
+      gl.addColorStop(0, 'rgba(255,206,140,' + a + ')');
+      gl.addColorStop(1, 'rgba(255,170,90,0)');
+      ctx.fillStyle = gl;
+      ctx.fillRect(-S * 2.6, -S * 2.6, S * 5.2, S * 5.2);
+      ctx.restore();
+    }
+
+    // 拱门
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, h * 0.46);
+    ctx.lineTo(-w / 2, -h * 0.12);
+    ctx.arc(0, -h * 0.12, w / 2, Math.PI, 0);
+    ctx.lineTo(w / 2, h * 0.46);
+    ctx.closePath();
+
+    ctx.fillStyle = g.vis ? '#171008' : '#0f0c09';
+    ctx.fill();
+    ctx.lineWidth = g.vis ? 2 : 1.2;
+    ctx.strokeStyle = g.vis
+      ? 'rgba(240,190,130,.72)'
+      : 'rgba(120,92,64,.26)';
+    ctx.stroke();
+
+    // 门内暖光
+    if (g.vis) {
+      const ig = ctx.createLinearGradient(0, h * 0.46, 0, -h * 0.12 - w / 2);
+      ig.addColorStop(0, 'rgba(255,190,120,.32)');
+      ig.addColorStop(1, 'rgba(255,150,70,.02)');
+      ctx.fillStyle = ig;
+      ctx.fill();
+    }
+
+    // 门槛
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.62, h * 0.46);
+    ctx.lineTo(w * 0.62, h * 0.46);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = g.vis ? 'rgba(240,190,130,.55)' : 'rgba(110,86,60,.22)';
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // ============================================================
+  //  HUD
+  // ============================================================
+  // 探索率：大盘上 3 格四舍五入是 0，给个下限免得看着像没动
+  function seenPct() {
+    if (!seenCount) return 0;
+    return Math.max(1, Math.round(seenCount / totalCells * 100));
+  }
+
+  function refreshHUD(force) {
+    el.steps.textContent = steps;
+    el.seen.textContent = seenPct() + '%';
+    if (force) el.time.textContent = '00:00';
+  }
+
+  function tickHUD() {
+    if (!player || paused) return;
+    if (startedAt && !won) elapsed = now - startedAt;
+    const s = Math.floor(elapsed / 1000);
+    el.time.textContent =
+      String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    el.steps.textContent = steps;
+    el.seen.textContent = seenPct() + '%';
+  }
+
+  // ============================================================
+  //  输入
+  // ============================================================
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Escape') { togglePause(); return; }
+    if (e.code === 'KeyR' && won) {
+      el.win.classList.remove('on');
+      el.difficulty.classList.add('on');
+      return;
+    }
+    const d = KEYMAP[e.code];
+    if (d === undefined) return;
+    e.preventDefault();
+    tryMove(d);
+  });
+
+  let pointerStart = null;
+  let hoverDir = -1;
+
+  // DIRS[d] 在屏幕上的角度（y 向下，所以是 -60°·d）
+  function dirAngle(d) { return -d * Math.PI / 3; }
+
+  function dirFromVector(dx, dy) {
+    const len = Math.hypot(dx, dy) || 1;
+    let best = 0, bestDot = -2;
+    for (let d = 0; d < 6; d++) {
+      const a = dirAngle(d);
+      const dot = (dx * Math.cos(a) + dy * Math.sin(a)) / len;
+      if (dot > bestDot) { bestDot = dot; best = d; }
+    }
+    return best;
+  }
+
+  function playerScreenPos() {
+    return { x: player.rx + (W / 2 - cam.x), y: player.ry + (H / 2 - cam.y) };
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    pointerStart = { x: e.clientX, y: e.clientY, t: now };
+  });
+
+  canvas.addEventListener('pointerup', function (e) {
+    if (!pointerStart) { pointerStart = null; return; }
+    const dx = e.clientX - pointerStart.x;
+    const dy = e.clientY - pointerStart.y;
+    const dragDist = Math.hypot(dx, dy);
+    pointerStart = null;
+    hoverDir = -1;          // 触屏没有 pointerleave，抬手后清掉方向提示
+    if (!player) return;
+
+    // 拖动：直接用拖动方向
+    if (dragDist > 26) {
+      tryMove(dirFromVector(dx, dy));
+      return;
+    }
+
+    // 单击：以玩家光点为原点，点哪个方向就往哪走一步
+    const p = playerScreenPos();
+    const vx = e.clientX - p.x;
+    const vy = e.clientY - p.y;
+    if (Math.hypot(vx, vy) < S * 0.34) return;   // 点在光点上，忽略
+    tryMove(dirFromVector(vx, vy));
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (!player) return;
+    const p = playerScreenPos();
+    const vx = e.clientX - p.x;
+    const vy = e.clientY - p.y;
+    hoverDir = Math.hypot(vx, vy) < S * 0.34 ? -1 : dirFromVector(vx, vy);
+  });
+
+  canvas.addEventListener('pointerleave', function () { hoverDir = -1; });
+
+  canvas.addEventListener('pointercancel', function () { pointerStart = null; });
+
+  window.addEventListener('resize', resize);
+
+  el.again.addEventListener('click', function () {
+    el.win.classList.remove('on');
+    el.difficulty.classList.add('on');
+  });
+
+  // 难度选择：半径决定盘面大小，最短路径下限跟着半径走
+  const difBtns = document.querySelectorAll('.dopts button');
+  for (let i = 0; i < difBtns.length; i++) {
+    difBtns[i].addEventListener('click', function () {
+      RADIUS = parseInt(this.getAttribute('data-r'), 10) || 9;
+      MIN_LEN = Math.round(RADIUS * 6);
+      el.difficulty.classList.remove('on');
+      newGame();
+    });
+  }
+
+  // 操作提示：开局常显，动一下就收；之后闲置 5 秒再浮出来
+  function showHint() {
+    clearTimeout(idleTimer);
+    idleTimer = 0;
+    el.tip.classList.add('on');
+  }
+
+  function noteAction() {
+    el.tip.classList.remove('on');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { el.tip.classList.add('on'); }, 5000);
+  }
+
+  function togglePause() {
+    if (won || !player) return;
+    if (!paused) {
+      paused = true;
+      pauseStart = now;
+      const cur = startedAt ? (now - startedAt) : 0;
+      el.pTime.textContent = fmtTime(cur);
+      el.pSteps.textContent = steps;
+      el.pSeen.textContent = seenPct() + '%';
+      el.pauseBox.classList.add('on');
+      el.tip.classList.remove('on');
+      clearTimeout(idleTimer);
+    } else {
+      paused = false;
+      if (startedAt) startedAt += (now - pauseStart);
+      el.pauseBox.classList.remove('on');
+    }
+  }
+
+  // 同一张地图，玩家回起点，计时与步数重算
+  function resetToStart() {
+    if (!player) return;
+    for (const c of cells.values()) {
+      c.seen = false;
+      c.vis = false;
+      c.stepped = false;
+      c.memAt = undefined;
+    }
+    seenCount = 0;
+    const sp = hexCenter(startCell.q, startCell.r);
+    player = { cell: startCell, x: sp.x, y: sp.y, rx: sp.x, ry: sp.y };
+    cam.x = sp.x; cam.y = sp.y;
+    anim = null; queued = null; bump = null;
+    pathLine = [kOf(startCell.q, startCell.r)];
+    steps = 0; startedAt = 0; elapsed = 0; won = false;
+    paused = false; pauseStart = 0;
+    gaveUp = false;
+    seenMaps = new Set();
+    clearTimeout(mapTimer);
+    el.mapbox.classList.remove('on');
+    el.pauseBox.classList.remove('on');
+    el.win.classList.remove('on');
+    el.topbtns.classList.remove('off');
+    el.winHead.classList.remove('on');
+    el.hud.classList.remove('off');
+    overviewDrawn = false;
+    startCell.stepped = true;
+    updateVision();
+    refreshHUD(true);
+    showHint();
+  }
+
+  el.btnPause.addEventListener('click', togglePause);
+  el.btnResume.addEventListener('click', togglePause);
+  el.btnReset.addEventListener('click', resetToStart);
+  el.btnOther.addEventListener('click', function () {
+    paused = false;
+    el.pauseBox.classList.remove('on');
+    generate((Math.random() * 0xFFFFFFFF) >>> 0);
+    showHint();
+  });
+
+  el.btnGiveUp.addEventListener('click', function () {
+    if (!player || won) return;
+    paused = false; pauseStart = 0;
+    el.pauseBox.classList.remove('on');
+    gaveUp = true;
+    won = true;
+    winStart = now;
+    overviewDrawn = false;
+    el.topbtns.classList.add('off');
+    try {
+      lastFrame = document.createElement('canvas');
+      lastFrame.width = canvas.width;
+      lastFrame.height = canvas.height;
+      lastFrame.getContext('2d').drawImage(canvas, 0, 0);
+    } catch (e) { lastFrame = null; }
+    setTimeout(finish, 0);
+  });
+
+  function newGame() {
+    generate((Math.random() * 0xFFFFFFFF) >>> 0);
+    showHint();
+  }
+
+  // ============================================================
+  //  主循环
+  // ============================================================
+  let last = 0;
+  let overviewDrawn = false;
+
+  function loop(t) {
+    now = t;
+
+    if (!player) { requestAnimationFrame(loop); return; }
+    if (paused) { requestAnimationFrame(loop); return; }
+
+    if (won) {
+      const k = Math.min(1, (t - winStart) / 2000);
+      if (k < 1 || !overviewDrawn) {
+        const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        drawOverview(e);
+        if (k >= 1) overviewDrawn = true;
+      }
+      requestAnimationFrame(loop);
+      return;
+    }
+
+    if (anim) {
+      const k = Math.min(1, (t - anim.t0) / anim.dur);
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      player.rx = anim.from.x + (anim.to.x - anim.from.x) * e;
+      player.ry = anim.from.y + (anim.to.y - anim.from.y) * e;
+      if (k >= 1) {
+        anim = null;
+        if (queued !== null) {
+          const qd = queued;
+          queued = null;
+          tryMove(qd);
+        }
+      }
+    } else {
+      const p = hexCenter(player.cell.q, player.cell.r);
+      player.rx = p.x;
+      player.ry = p.y;
+    }
+
+    draw();
+
+    if (t - last > 120) { last = t; tickHUD(); }
+
+    requestAnimationFrame(loop);
+  }
+
+  // ============================================================
+  //  启动
+  // ============================================================
+  resize();
+  requestAnimationFrame(loop);
+})();
+</script>
+
+<!-- 游戏由夜子喻开发。Game developed by Ye Ziyu. -->
+</body>
+</html>
